@@ -19,6 +19,11 @@ export class InMemoryAccountDayRepository implements AccountDayRepository {
     return Promise.resolve(stored === undefined ? undefined : this.copyOf(stored));
   }
 
+  save(day: AccountDay): Promise<void> {
+    this._days.set(this.keyOf(day.accountNumber, day.date), this.copyOf(day));
+    return Promise.resolve();
+  }
+
   private keyOf(accountNumber: string, date: string): string {
     return `${accountNumber}|${date}`;
   }
