@@ -14,6 +14,12 @@ export interface AccountDayInput {
   status?: AccountDayStatus;
 }
 
+function formatCents(absCents: number): string {
+  const whole = Math.trunc(absCents / 100);
+  const fraction = String(absCents % 100).padStart(2, '0');
+  return `${whole}.${fraction}`;
+}
+
 /**
  * A day of a bank account: it starts with a balance, collects the movements of the day and, when the bank reports its
  * closing balance, is closed. While it is open it changes only through its methods.
@@ -78,5 +84,32 @@ export class AccountDay {
       ]);
     }
     this._movements.push(movement);
+  }
+
+  /**
+   * Closes the day when the balance reported by the bank matches the calculated closing.
+   * @throws AccountDayError with DAY_CLOSED, CURRENCY_MISMATCH or CLOSING_BALANCE_MISMATCH.
+   */
+  close(reportedBalance: Money): void {
+    if (this._status === 'CLOSED') {
+      throw new AccountDayError('DAY_CLOSED', [
+        `El día ${this.date} de la cuenta ${this.accountNumber}.`,
+      ]);
+    }
+    if (reportedBalance.currency !== this.openingBalance.currency) {
+      throw new AccountDayError('CURRENCY_MISMATCH', [
+        `La cuenta está en ${this.openingBalance.currency} y el saldo reportado en ${reportedBalance.currency}.`,
+      ]);
+    }
+    const difference = reportedBalance.minus(this.calculatedClosing);
+    if (!difference.isZero()) {
+      const amount = formatCents(Math.abs(difference.cents));
+      const detail =
+        difference.cents < 0
+          ? `Al banco le faltan ${amount} ${difference.currency}.`
+          : `Al banco le sobran ${amount} ${difference.currency}.`;
+      throw new AccountDayError('CLOSING_BALANCE_MISMATCH', [detail]);
+    }
+    this._status = 'CLOSED';
   }
 }

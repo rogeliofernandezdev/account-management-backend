@@ -47,4 +47,60 @@ describe('The day of an account', () => {
       expect.objectContaining({ code: 'DAY_CLOSED' }) as Error,
     );
   });
+
+  it('closes when the balance reported by the bank equals the calculated closing', () => {
+    const day = dayOf();
+    day.addMovement(new Movement('CREDIT', Money.of(25_000, 'PEN'), 'Cobranza'));
+    day.addMovement(new Movement('DEBIT', Money.of(10_000, 'PEN'), 'Proveedor'));
+
+    day.close(Money.of(115_000, 'PEN'));
+
+    expect(day.status).toBe('CLOSED');
+  });
+
+  it('stays open and reports the shortage when the bank reports less than calculated', () => {
+    const day = dayOf();
+    day.addMovement(new Movement('CREDIT', Money.of(25_000, 'PEN'), 'Cobranza'));
+    day.addMovement(new Movement('DEBIT', Money.of(10_000, 'PEN'), 'Proveedor'));
+
+    expect(() => day.close(Money.of(114_000, 'PEN'))).toThrow(
+      expect.objectContaining({
+        code: 'CLOSING_BALANCE_MISMATCH',
+        details: ['Al banco le faltan 10.00 PEN.'],
+      }) as Error,
+    );
+    expect(day.status).toBe('OPEN');
+  });
+
+  it('stays open and reports the surplus when the bank reports more than calculated', () => {
+    const day = dayOf();
+    day.addMovement(new Movement('CREDIT', Money.of(25_000, 'PEN'), 'Cobranza'));
+    day.addMovement(new Movement('DEBIT', Money.of(10_000, 'PEN'), 'Proveedor'));
+
+    expect(() => day.close(Money.of(116_000, 'PEN'))).toThrow(
+      expect.objectContaining({
+        code: 'CLOSING_BALANCE_MISMATCH',
+        details: ['Al banco le sobran 10.00 PEN.'],
+      }) as Error,
+    );
+    expect(day.status).toBe('OPEN');
+  });
+
+  it('refuses closing in another currency than the account', () => {
+    const day = dayOf();
+
+    expect(() => day.close(Money.of(100_000, 'USD'))).toThrow(
+      expect.objectContaining({ code: 'CURRENCY_MISMATCH' }) as Error,
+    );
+    expect(day.status).toBe('OPEN');
+  });
+
+  it('refuses closing a day that is already closed', () => {
+    const day = dayOf();
+    day.close(Money.of(100_000, 'PEN'));
+
+    expect(() => day.close(Money.of(100_000, 'PEN'))).toThrow(
+      expect.objectContaining({ code: 'DAY_CLOSED' }) as Error,
+    );
+  });
 });
